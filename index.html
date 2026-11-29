@@ -7,6 +7,7 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@400;600;800&display=swap">
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
 <style>
 :root{--bg:#03100a;--bg2:#0a2a1c;--bg3:#134d33;--card:rgba(255,255,255,.06);--line:rgba(126,226,168,.22);--acc:#7ee2a8;--acc2:#1f9d62;--txt:#e8f5ed;--mut:#9dbfae;--err:#ff9b8a;
 box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);color-scheme:dark}
@@ -173,6 +174,8 @@ footer{margin-top:0;border-top:1px solid var(--line);padding:22px 0 50px;color:v
 
   <main id="acct" class="hide">
     <h2 class="sec" style="margin-top:6px;font-size:2rem">Conta</h2>
+    <div class="panel"><h2 style="font-size:1.1rem">Entrar</h2><p class="note">Entre com o Google pra preencher seus dados automaticamente.</p>
+      <div id="googleBox" style="display:flex;gap:8px;flex-wrap:wrap"></div></div>
     <div class="panel"><h2 style="font-size:1.1rem">Seus dados</h2><p class="note">Ficam salvos só neste aparelho e vão junto na mensagem do pedido.</p>
       <form id="userForm"><label>Nome ou nick<input id="uName" maxlength="40"></label><label>Contato (Discord ou WhatsApp)<input id="uContact" maxlength="60"></label><button class="btn" type="submit">Salvar</button><p class="msg" id="uMsg" role="status"></p></form></div>
     <div class="panel"><h2 style="font-size:1.1rem">Atendimento</h2><div class="list" id="support"></div></div>
@@ -186,13 +189,10 @@ footer{margin-top:0;border-top:1px solid var(--line);padding:22px 0 50px;color:v
   </main>
   <section id="admin" class="hide">
     <div class="panel" id="loginBox">
-      <h2>Token de agência</h2>
-      <p class="note">Adicione seu token de gerenciamento ou Agência para subir o cargo nórdico.</p>
-      <form id="loginForm">
-        <label>Token<input type="password" id="pass" autocomplete="current-password" required></label>
-        <button class="btn" type="submit">Entrar</button>
-        <p class="msg" id="loginMsg" role="alert"></p>
-      </form>
+      <h2>Acesso do admin</h2>
+      <p class="note">Entre com uma conta Google autorizada.</p>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px"><button class="btn" type="button" id="googleAdminBtn">Entrar com Google</button></div>
+      <p class="msg" id="loginMsg" role="alert"></p>
     </div>
     <div class="hide" id="adminBox">
       <div class="tabs" id="tabs">
@@ -203,7 +203,7 @@ footer{margin-top:0;border-top:1px solid var(--line);padding:22px 0 50px;color:v
         <button class="chip" data-tab="loja" type="button">Loja</button>
         <button class="chip" data-tab="textos" type="button">Textos</button>
       </div>
-      <p class="note" style="margin-top:12px">Os dados agora ficam salvos na nuvem e sincronizam com qualquer dispositivo. O token de acesso é trocado periodicamente.</p>
+      <p class="note" style="margin-top:12px">Os dados agora ficam salvos na nuvem e sincronizam com qualquer dispositivo.</p>
 
       <div class="panel" id="pForm">
         <h2 id="formTitle"></h2>
@@ -251,6 +251,7 @@ footer{margin-top:0;border-top:1px solid var(--line);padding:22px 0 50px;color:v
           <label class="chk"><input type="checkbox" id="cOn"> Atendimento online agora</label>
           <label>Horário de atendimento<input id="cHours" maxlength="60"></label>
           <label>Link para pedidos (WhatsApp, Discord...)<input id="cLink" type="url" placeholder="https://wa.me/55DDDNUMERO"></label>
+          <label>Webhook do Discord (opcional — envia o pedido automaticamente pro canal)<input id="cWebhook" type="url" placeholder="https://discord.com/api/webhooks/..."></label>
           <label>Como funciona a entrega (aparece em Comprar)<textarea id="cInfo" rows="3" maxlength="300"></textarea></label>
           <label>Destaques de confiança (um por linha)<textarea id="cTrust" rows="3"></textarea></label>
           <div class="two"><label>Discord<input id="cDc" type="url"></label><label>Instagram<input id="cIg" type="url"></label></div>
@@ -309,14 +310,64 @@ firebase.initializeApp(firebaseConfig);
 var db = firebase.firestore();
 var storeRef = db.collection("bloxtak").doc("store");
 var adminRef = db.collection("bloxtak").doc("admin");
+var auth = firebase.auth();
+var googleProvider = new firebase.auth.GoogleAuthProvider();
+var adminEmails = []; // lista de e-mails que viram admin ao logar com Google
+var currentUser = null;
 
-var ADMIN_PASS="AoiTodo1", KEY="bloxtak_v2";
+function loginGoogle(){
+ auth.signInWithPopup(googleProvider).catch(function(e){
+  alert("Não foi possível entrar com Google: "+e.message);
+ });
+}
+function logoutGoogle(){ auth.signOut(); }
+
+function checkAdmin(user,done){
+ if(!user){ logged=false; adminEmails=[]; syncAdminUI(false); if(done)done(false); return; }
+ adminRef.get().then(function(doc){
+  var list=(doc.exists&&doc.data().emails)||[];
+  adminEmails=list;
+  var me=(user.email||"").toLowerCase();
+  logged=list.some(function(e){return String(e).toLowerCase()===me;});
+  syncAdminUI(logged); if(done)done(logged);
+ }).catch(function(){ logged=false; syncAdminUI(false); if(done)done(false); });
+}
+function syncAdminUI(ok){
+ if($("admin").classList.contains("hide")) return;
+ $("loginBox").classList.toggle("hide",ok);
+ $("adminBox").classList.toggle("hide",!ok);
+ if(ok) tabTo("produto");
+}
+auth.onAuthStateChanged(function(user){
+ currentUser = user;
+ if(user){
+  // preenche os dados da conta automaticamente
+  try{ localStorage.setItem("bloxtak_user", JSON.stringify({n:user.displayName||"",c:user.email||""})); }catch(e){}
+ }
+ checkAdmin(user);
+ if(document.readyState!=="loading") updateAuthUI();
+});
+function updateAuthUI(){
+ var box=$("googleBox"); if(!box) return;
+ if(currentUser){
+  box.innerHTML="";
+  box.appendChild(el("span","","Logado como "+(currentUser.displayName||currentUser.email)));
+  var sair=el("button","btn ghost","Sair da conta Google"); sair.type="button"; sair.onclick=logoutGoogle;
+  box.appendChild(sair);
+ }else{
+  box.innerHTML="";
+  var entrar=el("button","btn","Entrar com Google"); entrar.type="button"; entrar.onclick=loginGoogle;
+  box.appendChild(entrar);
+ }
+}
+
+var KEY="bloxtak_v2";
 function $(i){return document.getElementById(i);}
 function el(t,c,x){var n=document.createElement(t);if(c)n.className=c;if(x!==undefined)n.textContent=x;return n;}
 function money(v){return Number(v).toLocaleString("pt-BR",{style:"currency",currency:"BRL"});}
 function safe(u){return /^https?:\/\//i.test(u||"")?u:"";}
 function lnk(txt,href,ext){var a=el("a","",txt);a.href=href;if(ext){a.target="_blank";a.rel="noopener";}return a;}
-var DC={name:"BloxTak",tag:"Contas, produtos e itens de jogos. Escolha o jogo, compre e receba.",banner:"",bannerLink:"",online:false,hours:"Todos os dias",link:"",
+var DC={name:"BloxTak",tag:"Contas, produtos e itens de jogos. Escolha o jogo, compre e receba.",banner:"",bannerLink:"",online:false,hours:"Todos os dias",link:"",webhook:"",
  info:"Depois de clicar em Comprar, fale com o vendedor para combinar o pagamento e a entrega.",trust:"Atendimento direto com o vendedor\nPagamento combinado antes da entrega",
  dc:"",ig:"",tt:"",mail:"",faq:"Escreva aqui as perguntas e respostas da sua loja (aba Textos no painel).",buy:"Escreva aqui a sua política de compra, troca e reembolso.",priv:"Escreva aqui a sua política de privacidade.",revs:"",perks:""};
 var S=load();
@@ -339,9 +390,6 @@ storeRef.onSnapshot(function(doc){
  cloudReady=true;
  chrome();route();
 },function(e){alert("Erro ao conectar com o banco de dados: "+e.message);});
-adminRef.onSnapshot(function(doc){
- if(doc.exists&&doc.data().pass)ADMIN_PASS=doc.data().pass;
-});
 function nid(a){return a.reduce(function(m,x){return Math.max(m,x.id);},0)+1;}
 function title(p){return p.type==="conta"?"Conta: "+p.nick:p.name;}
 function avail(p){return p.type==="conta"?!p.sold:p.stock>0;}
@@ -435,7 +483,7 @@ function tabTo(t){
   Array.prototype.forEach.call(document.querySelectorAll("[data-for]"),function(n){n.classList.toggle("hide",n.dataset["for"]!==t);});
   var s=$("fGame"),v=s.value;s.textContent="";S.games.forEach(function(g){var o=el("option","",g.name);o.value=g.id;s.appendChild(o);});if(v)s.value=v;}
  if(t==="jogos")gamesList();if(t==="gerenciar")manage();
- if(t==="loja"){var c=S.cfg;$("cName").value=c.name;$("cTag").value=c.tag;$("cBan").value=c.banner;$("cBanLink").value=c.bannerLink;$("cOn").checked=c.online;$("cHours").value=c.hours;$("cLink").value=c.link;$("cInfo").value=c.info;$("cTrust").value=c.trust;$("cDc").value=c.dc;$("cIg").value=c.ig;$("cTt").value=c.tt;$("cMail").value=c.mail;}
+ if(t==="loja"){var c=S.cfg;$("cName").value=c.name;$("cTag").value=c.tag;$("cBan").value=c.banner;$("cBanLink").value=c.bannerLink;$("cOn").checked=c.online;$("cHours").value=c.hours;$("cLink").value=c.link;$("cWebhook").value=c.webhook||"";$("cInfo").value=c.info;$("cTrust").value=c.trust;$("cDc").value=c.dc;$("cIg").value=c.ig;$("cTt").value=c.tt;$("cMail").value=c.mail;}
  if(t==="textos"){$("tFaq").value=S.cfg.faq;$("tBuy").value=S.cfg.buy;$("tPriv").value=S.cfg.priv;$("tRev").value=S.cfg.revs;}
 }
 function clearItem(){editId=null;img="";$("itemForm").reset();$("fStock").value=1;$("prev").classList.add("hide");$("fMsg").textContent="";$("fSave").textContent="Salvar";}
@@ -471,16 +519,20 @@ $("gameForm").addEventListener("submit",function(ev){ev.preventDefault();var n=$
 $("gCancel").onclick=function(){editG=null;gimg="";$("gameForm").reset();$("gPrev").classList.add("hide");$("gFormTitle").textContent="Adicionar jogo";};
 $("cfgForm").addEventListener("submit",function(ev){ev.preventDefault();var c=S.cfg;
  c.name=$("cName").value.trim()||DC.name;c.tag=$("cTag").value.trim();c.banner=$("cBan").value.trim();c.bannerLink=$("cBanLink").value.trim();c.online=$("cOn").checked;c.hours=$("cHours").value.trim();
- c.link=$("cLink").value.trim();c.info=$("cInfo").value.trim();c.trust=$("cTrust").value;c.dc=$("cDc").value.trim();c.ig=$("cIg").value.trim();c.tt=$("cTt").value.trim();c.mail=$("cMail").value.trim();
+ c.link=$("cLink").value.trim();c.webhook=$("cWebhook").value.trim();c.info=$("cInfo").value.trim();c.trust=$("cTrust").value;c.dc=$("cDc").value.trim();c.ig=$("cIg").value.trim();c.tt=$("cTt").value.trim();c.mail=$("cMail").value.trim();
  $("cMsg").style.color="var(--acc)";$("cMsg").textContent=save()?"Configurações salvas.":"";chrome();});
 $("txtForm").addEventListener("submit",function(ev){ev.preventDefault();var c=S.cfg;c.faq=$("tFaq").value;c.buy=$("tBuy").value;c.priv=$("tPriv").value;c.revs=$("tRev").value;
  $("tMsg").style.color="var(--acc)";$("tMsg").textContent=save()?"Textos salvos.":"";});
 $("tabs").addEventListener("click",function(ev){var t=ev.target.dataset&&ev.target.dataset.tab;if(!t)return;
  if(t==="produto"||t==="conta"){if(t!==tab||editId)clearItem();}tabTo(t);});
 $("reset").onclick=function(){if(confirm("Apagar TUDO (jogos, ofertas e configurações) e recomeçar do zero?")){try{localStorage.removeItem(KEY);}catch(e){}S=load();S.games=[];S.items=[];save();clearItem();chrome();tabTo("jogos");}};
-$("logout").onclick=function(){logged=false;location.hash="";route();};
-$("loginForm").addEventListener("submit",function(ev){ev.preventDefault();
- if($("pass").value===ADMIN_PASS){logged=true;$("pass").value="";$("loginMsg").textContent="";route();tabTo("produto");}else $("loginMsg").textContent="Token incorreto. Tente de novo.";});
+$("logout").onclick=function(){logged=false;auth.signOut();location.hash="";route();};
+$("googleAdminBtn").onclick=function(){
+ $("loginMsg").textContent="";
+ auth.signInWithPopup(googleProvider).then(function(res){
+  checkAdmin(res.user,function(ok){ if(!ok)$("loginMsg").textContent="Essa conta Google não tem acesso de admin."; });
+ }).catch(function(e){$("loginMsg").textContent="Erro ao entrar: "+e.message;});
+};
 $("buyClose").onclick=function(){$("buyDlg").close();};
 $("search").addEventListener("input",function(){q=this.value.trim();offers();});
 
@@ -515,16 +567,35 @@ function cartView(){
   d.onclick=function(){CART=CART.filter(function(x){return x!==c;});cartSave();cartView();};
   a.appendChild(m);a.appendChild(n);a.appendChild(pl);a.appendChild(d);r.appendChild(t);r.appendChild(a);l.appendChild(r);});
  $("cartTotal").textContent=CART.length?"Total: "+money(tot):"";
- var go=$("cartGo"),msg="Olá! Quero finalizar meu pedido na "+S.cfg.name+":\n"+lines.join("\n")+"\nTotal: "+money(tot)+(u.n?"\nNome: "+u.n:"")+(u.c?"\nContato: "+u.c:"");
- go.classList.toggle("hide",!CART.length||!lk);
- if(lk)go.href=lk+(lk.indexOf("wa.me")>-1?"?text="+encodeURIComponent(msg):"");
- $("cartNote").textContent=!CART.length?"":(lk?S.cfg.info:"O pagamento ainda não foi configurado nesta loja.");
+ var go=$("cartGo"),wh=safe2(S.cfg.webhook),msg="Novo pedido na "+S.cfg.name+":\n"+lines.join("\n")+"\nTotal: "+money(tot)+(u.n?"\nNome: "+u.n:"")+(u.c?"\nContato: "+u.c:"");
+ if(wh){
+  go.classList.toggle("hide",!CART.length);
+  go.removeAttribute("href");go.removeAttribute("target");
+  go.textContent="Enviar pedido";
+  go.onclick=function(ev){
+   ev.preventDefault();
+   if(!u.c){toast("Preencha seu contato em Conta antes de enviar o pedido.");return;}
+   go.disabled=true;go.textContent="Enviando...";
+   fetch(wh,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({content:msg})})
+    .then(function(r){
+     if(r.ok){CART=[];cartSave();cartView();toast("Pedido enviado! Aguarde contato no Discord.");}
+     else{go.disabled=false;go.textContent="Enviar pedido";toast("Falha ao enviar. Tente de novo.");}
+    })
+    .catch(function(){go.disabled=false;go.textContent="Enviar pedido";toast("Falha ao enviar. Verifique sua internet.");});
+  };
+ }else{
+  go.textContent="Finalizar pedido";go.onclick=null;
+  go.classList.toggle("hide",!CART.length||!lk);
+  if(lk)go.href=lk+(lk.indexOf("wa.me")>-1?"?text="+encodeURIComponent(msg):"");
+ }
+ $("cartNote").textContent=!CART.length?"":((wh||lk)?S.cfg.info:"O pagamento ainda não foi configurado nesta loja.");
 }
+function safe2(u){return /^https:\/\/(discord\.com|discordapp\.com)\/api\/webhooks\//i.test(u||"")?u:"";}
 function perks(){var c=S.cfg,g=$("perksList");g.textContent="";var rows=c.perks.split("\n").filter(function(s){return s.trim();});
  if(!rows.length)rows=c.trust.split("\n").filter(function(s){return s.trim();});
  if(!rows.length){g.appendChild(el("p","empty","Ainda não há vantagens cadastradas. Adicione no painel (aba Textos)."));return;}
  rows.forEach(function(s){var p=s.split("|"),d=el("div","rev");d.appendChild(el("b","",p[0].trim()));if(p.length>1)d.appendChild(el("span","",p.slice(1).join("|").trim()));g.appendChild(d);});}
-function acct(){var u=usr(),c=S.cfg,s=$("support");$("uName").value=u.n||"";$("uContact").value=u.c||"";$("uMsg").textContent="";s.textContent="";
+function acct(){var u=usr(),c=S.cfg,s=$("support");$("uName").value=u.n||"";$("uContact").value=u.c||"";$("uMsg").textContent="";s.textContent="";updateAuthUI();
  function row(a){var d=el("div","item");d.appendChild(a);s.appendChild(d);}
  row(el("span","",(c.online?"Atendimento online agora":"Atendimento offline no momento")+" · "+c.hours));
  [["Discord",c.dc],["Instagram",c.ig],["TikTok",c.tt]].forEach(function(x){if(safe(x[1]))row(lnk(x[0],x[1],1));});
