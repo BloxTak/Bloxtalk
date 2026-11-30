@@ -1,0 +1,623 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>BloxTak</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@400;600;800&display=swap">
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
+<style>
+:root{--bg:#03100a;--bg2:#0a2a1c;--bg3:#134d33;--card:rgba(255,255,255,.06);--line:rgba(126,226,168,.22);--acc:#7ee2a8;--acc2:#1f9d62;--txt:#e8f5ed;--mut:#9dbfae;--err:#ff9b8a;
+box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);color-scheme:dark}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*,*::before,*::after{box-sizing:inherit}
+body{margin:0;min-height:100vh;font-family:"Bricolage Grotesque",system-ui,-apple-system,"Segoe UI",sans-serif;color:var(--txt);background:var(--bg) linear-gradient(160deg,var(--bg) 0%,var(--bg2) 55%,var(--bg3) 100%) fixed;line-height:1.5}
+a{color:var(--acc)}
+.wrap{max-width:1040px;margin:0 auto;padding:16px 18px 0;min-height:100vh;display:flex;flex-direction:column}
+.wrap>main,.wrap>section{flex:1 0 auto}
+header.top{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
+.logo{font-weight:800;font-size:1.3rem;letter-spacing:-.02em;color:var(--txt);text-decoration:none}
+nav{display:flex;gap:2px;flex-wrap:wrap;align-items:center}
+nav a{color:var(--mut);text-decoration:none;font-size:.92rem;padding:6px 10px;border-radius:8px}
+nav a:hover,nav a:focus-visible{color:var(--txt);background:var(--card);outline:none}
+.pill{font-size:.82rem;padding:4px 12px;border-radius:999px;border:1px solid var(--line);color:var(--mut)}
+.pill.on{color:#04140d;background:var(--acc);border-color:var(--acc);font-weight:600}
+.banner{margin-top:14px;padding:12px 16px;border:1px solid var(--line);border-radius:12px;background:rgba(126,226,168,.1);display:flex;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap}
+.hero{padding:40px 0 26px}
+.hero h1{font-weight:800;font-size:clamp(3rem,14vw,6.5rem);line-height:.92;letter-spacing:-.045em;margin:0;overflow-wrap:anywhere}
+.hero h1 .l{display:inline-block;white-space:pre;padding-bottom:.1em;margin-bottom:-.1em;background:linear-gradient(180deg,#f2fff7 10%,var(--acc) 60%,var(--acc2));-webkit-background-clip:text;background-clip:text;color:transparent}
+.hero p{max-width:38ch;color:var(--mut);font-size:1.1rem;margin:16px 0 0}
+h2.sec{font-size:1.3rem;margin:34px 0 12px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:14px}
+.card,.gcard{background:var(--card);border:1px solid var(--line);border-radius:16px;overflow:hidden;display:flex;flex-direction:column;backdrop-filter:blur(6px);color:var(--txt);text-decoration:none}
+.gcard:hover,.gcard:focus-visible{border-color:var(--acc);outline:none}
+.card img,.gcard img,.ph{width:100%;aspect-ratio:4/3;object-fit:cover;display:block;background:rgba(255,255,255,.05)}
+.ph{display:grid;place-items:center;color:var(--mut);font-size:.9rem}
+.cb{padding:14px;display:flex;flex-direction:column;gap:8px;flex:1}
+.cat{font-size:.85rem;color:var(--acc)}
+.card h3,.gcard h3{margin:0;font-size:1.08rem;line-height:1.25;overflow-wrap:anywhere}
+.card p{margin:0;color:var(--mut);font-size:.95rem;flex:1;overflow-wrap:anywhere}
+.row{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-top:6px}
+.price{font-weight:800;font-size:1.25rem}
+.old{font-size:.9rem;color:var(--mut);text-decoration:line-through;margin-right:6px;font-weight:400}
+.stock{font-size:.85rem;color:var(--mut)}
+.btn{font:inherit;font-weight:600;background:var(--acc);color:#04140d;border:0;padding:10px 18px;border-radius:10px;cursor:pointer;text-decoration:none;display:inline-block}
+.btn:hover{filter:brightness(1.08)}
+.btn:focus-visible,.chip:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.btn[disabled]{background:#3b5a4a;color:#9dbfae;cursor:not-allowed}
+.btn.ghost{background:transparent;color:var(--txt);border:1px solid var(--line)}
+.btn.danger{background:transparent;color:var(--err);border:1px solid rgba(255,155,138,.4)}
+.chip{font:inherit;color:var(--txt);background:var(--card);border:1px solid var(--line);padding:8px 16px;border-radius:999px;cursor:pointer}
+.chip[aria-pressed="true"]{background:var(--acc);color:#04140d;border-color:var(--acc);font-weight:600}
+.chips{display:flex;gap:8px;flex-wrap:wrap}
+.bar{display:flex;gap:10px;flex-wrap:wrap;margin:14px 0 20px;align-items:center}
+.bar input{flex:1;min-width:160px}
+.empty{color:var(--mut);padding:24px 0}
+.trust{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px}
+.trust div,.rev{border:1px solid var(--line);border-radius:12px;padding:12px 14px;background:var(--card)}
+.rev b{display:block;margin-bottom:4px}
+.info{white-space:pre-wrap;color:var(--txt);max-width:70ch}
+.panel{background:rgba(3,16,10,.55);border:1px solid var(--line);border-radius:16px;padding:20px;margin-top:18px}
+.panel h2{margin:0 0 4px;font-size:1.35rem}
+.note{font-size:.9rem;color:var(--mut);margin:0 0 14px}
+form{display:grid;gap:10px}
+label{display:grid;gap:4px;font-size:.92rem;color:var(--mut)}
+label.chk{display:flex;gap:8px;align-items:center}
+label.chk input{width:auto}
+input,select,textarea{font:inherit;color:var(--txt);background:rgba(255,255,255,.07);border:1px solid var(--line);border-radius:10px;padding:10px 12px;width:100%}
+select option{color:#000}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.tabs{display:flex;gap:8px;flex-wrap:wrap;margin-top:18px}
+.list{display:grid;gap:8px;margin-top:12px}
+.item{display:flex;justify-content:space-between;gap:10px;align-items:center;border:1px solid var(--line);border-radius:12px;padding:10px 12px;flex-wrap:wrap}
+.item .t{display:flex;gap:10px;align-items:center;min-width:0}
+.item .t img{width:44px;height:44px;border-radius:8px;object-fit:cover;flex-shrink:0}
+.item span{min-width:0;overflow-wrap:anywhere;font-size:.95rem}
+.item .acts{display:flex;gap:6px;flex-wrap:wrap}
+.item .btn{padding:7px 12px;font-size:.88rem}
+.prev{max-width:180px;border-radius:10px}
+.msg{min-height:1.2em;font-size:.9rem;color:var(--err);margin:6px 0 0}
+dialog{background:#0a2a1c;color:var(--txt);border:1px solid var(--line);border-radius:16px;padding:22px;max-width:min(92vw,420px)}
+dialog::backdrop{background:rgba(0,0,0,.6)}
+dialog h3{margin:0 0 8px}
+dialog .acts{display:flex;gap:8px;justify-content:flex-end;margin-top:16px}
+footer{margin-top:0;border-top:1px solid var(--line);padding:22px 0 50px;color:var(--mut);font-size:.9rem}
+.fcols{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:18px;margin-bottom:16px}
+.fcols div{display:grid;gap:4px;align-content:start}
+.fcols b{color:var(--txt)}
+.fcols a{color:var(--mut)}
+.hide{display:none!important}
+@keyframes place{0%{opacity:0;transform:translateY(-46px) scale(.7)}55%{opacity:1;transform:translateY(6px) scale(1.04)}75%{transform:translateY(-2px) scale(.99)}100%{opacity:1;transform:none}}
+@keyframes glow{0%{box-shadow:0 0 0 0 rgba(126,226,168,.8)}100%{box-shadow:0 0 0 14px rgba(126,226,168,0)}}
+@keyframes pick{to{transform:scale(.93);filter:brightness(1.35);box-shadow:0 0 0 6px rgba(126,226,168,.55)}}
+.blk{animation:place .65s cubic-bezier(.2,.8,.3,1) both;animation-delay:calc(var(--i,0)*60ms)}
+.gcard.blk,.card.blk,.trust>.blk,.rev.blk{animation:place .65s cubic-bezier(.2,.8,.3,1) both,glow .9s ease-out both;animation-delay:calc(var(--i,0)*60ms),calc(var(--i,0)*60ms)}
+.gcard.pick{animation:pick .26s ease-in both;animation-delay:0s}
+.imgbox{position:relative;width:100%;aspect-ratio:4/3;overflow:hidden;background:rgba(255,255,255,.05)}
+.card .imgbox img,.gcard .imgbox img{position:absolute;inset:0;width:100%;height:100%;aspect-ratio:auto;object-fit:contain}
+.card .imgbox img.bg,.gcard .imgbox img.bg{object-fit:cover;filter:blur(16px) brightness(.55);transform:scale(1.25)}
+.item .t img{object-fit:contain;background:rgba(255,255,255,.06)}
+.cats{display:flex;gap:10px;align-items:center;overflow-x:auto;padding:14px 6px 16px;margin:0 -6px;scrollbar-width:thin}
+.cat-back{flex:0 0 auto;width:56px;height:56px;border-radius:16px;background:var(--acc);color:#04140d;display:grid;place-items:center;transition:transform .2s,filter .2s}
+.cat-back:hover,.cat-back:focus-visible{filter:brightness(1.1);transform:translateX(-3px);outline:none}
+.cat-back:active{transform:scale(.92)}
+.cat-i{position:relative;flex:0 0 auto;display:flex;align-items:center;padding:4px;border-radius:20px;border:1px solid transparent;color:var(--txt);text-decoration:none;opacity:.7;transition:background .4s,border-color .4s,box-shadow .4s,padding .4s,opacity .3s,transform .2s}
+.cat-i img,.cat-i .ph{width:56px;height:56px;aspect-ratio:1;border-radius:16px;object-fit:cover;flex-shrink:0;font-size:1.5rem;font-weight:800;color:var(--acc)}
+.cat-i .lab{display:grid;max-width:0;opacity:0;overflow:hidden;white-space:nowrap;margin-left:0;transition:max-width .45s cubic-bezier(.3,.8,.3,1),opacity .3s,margin .45s}
+.cat-i .lab b{font-size:1.05rem;overflow:hidden;text-overflow:ellipsis}
+.cat-i .lab span{font-size:.85rem;color:var(--mut)}
+.cat-i .chk{position:absolute;top:-7px;left:46px;width:22px;height:22px;border-radius:50%;background:var(--acc);color:#04140d;display:grid;place-items:center;transform:scale(0);transition:transform .4s cubic-bezier(.3,1.7,.5,1)}
+.cat-i:hover,.cat-i:focus-visible{opacity:1;transform:translateY(-3px);outline:none}
+.cat-i:active{transform:scale(.94)}
+.cat-i.on{opacity:1;padding-right:18px;background:linear-gradient(135deg,rgba(31,157,98,.5),rgba(126,226,168,.14));border-color:var(--acc);box-shadow:0 0 24px rgba(126,226,168,.28)}
+.cat-i.on .lab{max-width:240px;opacity:1;margin-left:12px}
+.cat-i.on .chk{transform:scale(1)}
+.cat-i.blk,.cat-back.blk{animation:placeCat .65s cubic-bezier(.2,.8,.3,1) backwards;animation-delay:calc(var(--i,0)*60ms)}
+@keyframes placeCat{0%{opacity:0;transform:translateY(-46px) scale(.7)}60%{transform:translateY(6px) scale(1.04)}}
+.chip{transition:background .25s,color .25s,border-color .25s,transform .15s}
+.chip:hover{border-color:var(--acc)}
+.chip:active{transform:scale(.94)}
+.chip[aria-pressed="true"]{animation:chippop .45s cubic-bezier(.3,1.6,.5,1)}
+@keyframes chippop{0%{transform:scale(.85);box-shadow:0 0 0 0 rgba(126,226,168,.7)}60%{transform:scale(1.1)}100%{transform:scale(1);box-shadow:0 0 0 12px rgba(126,226,168,0)}}
+.bnav{position:sticky;bottom:0;z-index:20;margin-top:40px;--v:0;--a:0}
+.bin{position:relative;display:grid;grid-template-columns:repeat(4,1fr);background:rgba(3,16,10,.9);backdrop-filter:blur(14px);border-top:1px solid var(--line);border-radius:18px 18px 0 0;padding-bottom:calc(env(safe-area-inset-bottom,0px) + 6px);transform:translateY(calc(max(var(--v),0)*6px))}
+.bnav a{position:relative;display:grid;justify-items:center;gap:3px;padding:11px 2px 9px;color:var(--mut);text-decoration:none;font-size:.78rem;font-weight:600;transition:color .3s;-webkit-tap-highlight-color:transparent}
+.bnav a svg{width:28px;height:28px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;transform:translateY(calc(var(--v)*-5px)) scaleY(calc(1 + var(--a)*.16));transition:filter .3s}
+.bnav a.on{color:var(--txt)}
+.bnav a.on svg{filter:drop-shadow(0 0 7px rgba(126,226,168,.8));animation:iconpop .55s cubic-bezier(.3,1.7,.5,1)}
+.bglow{position:absolute;top:0;left:0;width:25%;height:100%;pointer-events:none;transition:transform .5s cubic-bezier(.3,1.5,.5,1),opacity .3s}
+.bglow::before{content:"";position:absolute;top:-1px;left:24%;right:24%;height:3px;border-radius:0 0 4px 4px;background:var(--acc);box-shadow:0 0 14px var(--acc)}
+.bglow::after{content:"";position:absolute;left:-12%;right:-12%;top:-26px;height:calc(100% + 26px + var(--a)*26px);background:radial-gradient(ellipse at 50% 0,rgba(126,226,168,.4),transparent 70%)}
+.badge{position:absolute;top:5px;left:calc(50% + 6px);min-width:18px;height:18px;padding:0 5px;border-radius:9px;background:var(--acc);color:#04140d;font-size:.7rem;font-weight:800;display:grid;place-items:center;transform:scale(0);transition:transform .3s cubic-bezier(.3,1.7,.5,1)}
+.badge.on{transform:scale(1)}
+.badge.bump{animation:bump .4s}
+@keyframes iconpop{0%{transform:translateY(9px) scale(.7)}60%{transform:translateY(-6px) scale(1.2)}100%{transform:none}}
+@keyframes bump{40%{transform:scale(1.5)}}
+.toast{position:fixed;left:50%;bottom:calc(env(safe-area-inset-bottom,0px) + 92px);z-index:30;transform:translate(-50%,20px);opacity:0;pointer-events:none;background:var(--acc);color:#04140d;font-weight:600;padding:10px 18px;border-radius:999px;transition:transform .35s cubic-bezier(.3,1.5,.5,1),opacity .25s}
+.toast.show{transform:translate(-50%,0);opacity:1}
+.card .row{flex-direction:column;align-items:stretch;gap:10px}
+.card .row .btn{width:100%}
+.price .old{display:block;margin:0 0 2px}
+@media (prefers-reduced-motion:reduce){.blk,.gcard.blk,.card.blk,.trust>.blk,.rev.blk,.gcard.pick,.chip[aria-pressed="true"],.cat-i.blk,.cat-back.blk,.bnav a.on svg,.badge.bump{animation:none}.cat-i,.cat-i *,.chip,.cat-back,.bglow,.bnav a,.badge,.toast{transition:none}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <a class="logo" id="logo" href="#"></a>
+    <nav id="nav"></nav>
+  </header>
+  <div class="banner hide" id="banner"></div>
+
+  <main id="home" class="hide">
+    <section class="hero"><h1 id="heroName"></h1><p id="heroTag"></p></section>
+    <h2 class="sec">Escolha o jogo</h2>
+    <div class="grid" id="games"></div>
+    <div id="trustBox"><h2 class="sec">Compre com tranquilidade</h2><div class="trust" id="trust"></div></div>
+    <div id="revBox"><h2 class="sec">Avaliações de clientes</h2><div class="grid" id="revs"></div></div>
+  </main>
+
+  <main id="game" class="hide">
+    <div class="cats" id="cats" role="navigation" aria-label="Jogos"></div>
+    <h2 class="sec" id="gTitle" style="margin-top:6px;font-size:2rem"></h2>
+    <div class="bar"><div class="chips" id="gChips" role="group" aria-label="Tipo"></div><input id="search" type="search" placeholder="Buscar nesta página" aria-label="Buscar"></div>
+    <div class="grid" id="offers"></div>
+  </main>
+
+  <main id="info" class="hide">
+    <p><a href="#">Voltar para a loja</a></p>
+    <h2 class="sec" id="iTitle" style="margin-top:6px;font-size:2rem"></h2>
+    <div class="info" id="iText"></div>
+  </main>
+
+  <main id="acct" class="hide">
+    <h2 class="sec" style="margin-top:6px;font-size:2rem">Conta</h2>
+    <div class="panel"><h2 style="font-size:1.1rem">Entrar</h2><p class="note">Entre com o Google pra preencher seus dados automaticamente.</p>
+      <div id="googleBox" style="display:flex;gap:8px;flex-wrap:wrap"></div><p class="msg" id="googleMsg" role="alert"></p></div>
+    <div class="panel"><h2 style="font-size:1.1rem">Seus dados</h2><p class="note">Ficam salvos só neste aparelho e vão junto na mensagem do pedido.</p>
+      <form id="userForm"><label>Nome ou nick<input id="uName" maxlength="40"></label><label>Contato (Discord ou WhatsApp)<input id="uContact" maxlength="60"></label><button class="btn" type="submit">Salvar</button><p class="msg" id="uMsg" role="status"></p></form></div>
+    <div class="panel"><h2 style="font-size:1.1rem">Atendimento</h2><div class="list" id="support"></div></div>
+  </main>
+  <main id="cart" class="hide">
+    <h2 class="sec" style="margin-top:6px;font-size:2rem">Carrinho</h2>
+    <div class="list" id="cartList"></div>
+    <p class="price" id="cartTotal" style="margin:16px 0 4px"></p>
+    <p class="note" id="cartNote"></p>
+    <a class="btn hide" id="cartGo" target="_blank" rel="noopener">Finalizar pedido</a>
+  </main>
+  <section id="admin" class="hide">
+    <div class="panel" id="loginBox">
+      <h2>Acesso do admin</h2>
+      <p class="note">Entre com uma conta Google autorizada.</p>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px"><button class="btn" type="button" id="googleAdminBtn">Entrar com Google</button></div>
+      <p class="msg" id="loginMsg" role="alert"></p>
+    </div>
+    <div class="hide" id="adminBox">
+      <div class="tabs" id="tabs">
+        <button class="chip" data-tab="produto" type="button">Adicionar produto</button>
+        <button class="chip" data-tab="conta" type="button">Adicionar conta</button>
+        <button class="chip" data-tab="jogos" type="button">Jogos</button>
+        <button class="chip" data-tab="gerenciar" type="button">Gerenciar</button>
+        <button class="chip" data-tab="loja" type="button">Loja</button>
+        <button class="chip" data-tab="textos" type="button">Textos</button>
+      </div>
+      <p class="note" style="margin-top:12px">Os dados agora ficam salvos na nuvem e sincronizam com qualquer dispositivo.</p>
+
+      <div class="panel" id="pForm">
+        <h2 id="formTitle"></h2>
+        <form id="itemForm">
+          <label>Jogo<select id="fGame"></select></label>
+          <label>Imagem<input type="file" id="fImg" accept="image/*"></label>
+          <img id="prev" class="prev hide" alt="Pré-visualização">
+          <label data-for="produto">Nome do produto<input id="fName" maxlength="80"></label>
+          <label data-for="conta">Nick da conta<input id="fNick" maxlength="60"></label>
+          <label>Descrição<textarea id="fDesc" rows="4"></textarea></label>
+          <div class="two">
+            <label>Preço (R$)<input id="fPrice" type="number" min="0" step="0.01" required></label>
+            <label>Preço antigo (promoção)<input id="fOld" type="number" min="0" step="0.01"></label>
+          </div>
+          <label data-for="produto">Quantidade em estoque<input id="fStock" type="number" min="0" step="1" value="1"></label>
+          <label class="chk"><input type="checkbox" id="fHidden"> Ocultar da loja</label>
+          <label class="chk" data-for="conta"><input type="checkbox" id="fSold"> Marcar como vendida</label>
+          <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn" type="submit" id="fSave">Salvar</button><button class="btn ghost" type="button" id="fCancel">Cancelar edição</button></div>
+          <p class="msg" id="fMsg" role="alert"></p>
+        </form>
+      </div>
+
+      <div class="panel hide" id="pGames">
+        <h2 id="gFormTitle">Adicionar jogo</h2>
+        <p class="note">Cada jogo vira um card na página inicial, com as ofertas dentro dele.</p>
+        <form id="gameForm">
+          <label>Nome do jogo<input id="gName" maxlength="60" required></label>
+          <label>Imagem do jogo<input type="file" id="gImg" accept="image/*"></label>
+          <img id="gPrev" class="prev hide" alt="Pré-visualização">
+          <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn" type="submit">Salvar jogo</button><button class="btn ghost" type="button" id="gCancel">Cancelar edição</button></div>
+          <p class="msg" id="gMsg" role="alert"></p>
+        </form>
+        <div class="list" id="gList"></div>
+      </div>
+
+      <div class="panel hide" id="pList"><h2>Gerenciar ofertas</h2><p class="note">Edite, oculte ou apague.</p><div class="list" id="adminList"></div></div>
+
+      <div class="panel hide" id="pCfg">
+        <h2>Configurações da loja</h2>
+        <form id="cfgForm">
+          <label>Nome da loja<input id="cName" maxlength="40"></label>
+          <label>Frase da página inicial<input id="cTag" maxlength="120"></label>
+          <label>Aviso no topo (deixe vazio para esconder)<input id="cBan" maxlength="140"></label>
+          <label>Link do aviso (opcional)<input id="cBanLink" type="url" placeholder="https://"></label>
+          <label class="chk"><input type="checkbox" id="cOn"> Atendimento online agora</label>
+          <label>Horário de atendimento<input id="cHours" maxlength="60"></label>
+          <label>Link para pedidos (WhatsApp, Discord...)<input id="cLink" type="url" placeholder="https://wa.me/55DDDNUMERO"></label>
+          <label>Webhook do Discord (opcional — envia o pedido automaticamente pro canal)<input id="cWebhook" type="url" placeholder="https://discord.com/api/webhooks/..."></label>
+          <label>Como funciona a entrega (aparece em Comprar)<textarea id="cInfo" rows="3" maxlength="300"></textarea></label>
+          <label>Destaques de confiança (um por linha)<textarea id="cTrust" rows="3"></textarea></label>
+          <div class="two"><label>Discord<input id="cDc" type="url"></label><label>Instagram<input id="cIg" type="url"></label></div>
+          <div class="two"><label>TikTok<input id="cTt" type="url"></label><label>E-mail de contato<input id="cMail" type="email"></label></div>
+          <button class="btn" type="submit">Salvar configurações</button>
+          <p class="msg" id="cMsg"></p>
+        </form>
+      </div>
+
+      <div class="panel hide" id="pTxt">
+        <h2>Textos e avaliações</h2>
+        <form id="txtForm">
+          <label>Perguntas frequentes (FAQ)<textarea id="tFaq" rows="5"></textarea></label>
+          <label>Política de compra<textarea id="tBuy" rows="5"></textarea></label>
+          <label>Política de privacidade<textarea id="tPriv" rows="5"></textarea></label>
+          <label>Avaliações de clientes reais (uma por linha, no formato Nome | comentário)<textarea id="tRev" rows="5"></textarea></label>
+          <button class="btn" type="submit">Salvar textos</button>
+          <p class="msg" id="tMsg"></p>
+        </form>
+      </div>
+
+      <div class="row" style="margin-top:18px">
+        <button class="btn ghost" id="logout" type="button">Sair do painel</button>
+        <button class="btn danger" id="reset" type="button">Apagar tudo e recomeçar</button>
+      </div>
+    </div>
+  </section>
+
+  <div class="bnav" id="bnav" role="navigation" aria-label="Navegação principal"><div class="bin"><i class="bglow"></i>
+    <a href="#"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11l8-7 8 7v9a1 1 0 0 1-1 1h-4v-6h-6v6H5a1 1 0 0 1-1-1z"/></svg><span>Início</span></a>
+    <a href="#catalogo"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="7" height="7" rx="2"/><rect x="13" y="4" width="7" height="7" rx="2"/><rect x="4" y="13" width="7" height="7" rx="2"/><rect x="13" y="13" width="7" height="7" rx="2"/></svg><span>Catálogo</span></a>
+    
+    <a href="#conta"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 3.5-6 8-6s8 2 8 6"/></svg><span>Conta</span></a>
+    <a href="#carrinho"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4h2.5l2 11h10.5l2-8H7"/><circle cx="9.5" cy="19.5" r="1.4"/><circle cx="17" cy="19.5" r="1.4"/></svg><span>Carrinho</span><b class="badge" id="cbadge">0</b></a>
+  </div></div>
+  <div class="toast" id="toast" role="status"></div>
+  <footer id="foot"></footer>
+</div>
+
+<dialog id="buyDlg">
+  <h3 id="buyTitle"></h3><p id="buyText"></p>
+  <div class="acts"><button class="btn ghost" id="buyClose" type="button">Fechar</button><a class="btn hide" id="buyLink" target="_blank" rel="noopener">Falar com o vendedor</a></div>
+</dialog>
+
+<script>
+/* ===== Firebase (banco de dados compartilhado) ===== */
+var firebaseConfig = {
+  apiKey: "AIzaSyBM1pnUE4me6dc5PXB-Peg93IQPumvtKx4",
+  authDomain: "bloxtalk-578ea.firebaseapp.com",
+  projectId: "bloxtalk-578ea",
+  storageBucket: "bloxtalk-578ea.firebasestorage.app",
+  messagingSenderId: "195350737644",
+  appId: "1:195350737644:web:62ae1e23f865f1ad932bc9"
+};
+firebase.initializeApp(firebaseConfig);
+var db = firebase.firestore();
+var storeRef = db.collection("bloxtak").doc("store");
+var adminRef = db.collection("bloxtak").doc("admin");
+var auth = firebase.auth();
+var googleProvider = new firebase.auth.GoogleAuthProvider();
+var adminEmails = []; // lista de e-mails que viram admin ao logar com Google
+var currentUser = null;
+
+function setGMsg(t){ var m=$("googleMsg"); if(m) m.textContent=t; }
+function loginGoogle(){
+ setGMsg("Abrindo o Google...");
+ auth.signInWithPopup(googleProvider).then(function(){ setGMsg(""); }).catch(function(e){
+  setGMsg("Erro ("+(e.code||"?")+"): "+e.message);
+  if(e.code==="auth/popup-blocked"||e.code==="auth/operation-not-supported-in-this-environment"){
+   setGMsg("Popup bloqueado, tentando outro jeito...");
+   auth.signInWithRedirect(googleProvider);
+  }
+ });
+}
+auth.getRedirectResult().catch(function(e){ setGMsg("Erro ("+(e.code||"?")+"): "+e.message); });
+function logoutGoogle(){ auth.signOut(); }
+
+function checkAdmin(user,done){
+ if(!user){ logged=false; adminEmails=[]; syncAdminUI(false); if(done)done(false); return; }
+ adminRef.get().then(function(doc){
+  var list=(doc.exists&&doc.data().emails)||[];
+  adminEmails=list;
+  var me=(user.email||"").toLowerCase();
+  logged=list.some(function(e){return String(e).toLowerCase()===me;});
+  syncAdminUI(logged); if(done)done(logged);
+ }).catch(function(){ logged=false; syncAdminUI(false); if(done)done(false); });
+}
+function syncAdminUI(ok){
+ if($("admin").classList.contains("hide")) return;
+ $("loginBox").classList.toggle("hide",ok);
+ $("adminBox").classList.toggle("hide",!ok);
+ if(ok) tabTo("produto");
+}
+auth.onAuthStateChanged(function(user){
+ currentUser = user;
+ if(user){
+  // preenche os dados da conta automaticamente
+  try{ localStorage.setItem("bloxtak_user", JSON.stringify({n:user.displayName||"",c:user.email||""})); }catch(e){}
+ }
+ checkAdmin(user);
+ if(document.readyState!=="loading") updateAuthUI();
+});
+function updateAuthUI(){
+ var box=$("googleBox"); if(!box) return;
+ if(currentUser){
+  box.innerHTML="";
+  box.appendChild(el("span","","Logado como "+(currentUser.displayName||currentUser.email)));
+  var sair=el("button","btn ghost","Sair da conta Google"); sair.type="button"; sair.onclick=logoutGoogle;
+  box.appendChild(sair);
+ }else{
+  box.innerHTML="";
+  var entrar=el("button","btn","Entrar com Google"); entrar.type="button"; entrar.onclick=loginGoogle;
+  box.appendChild(entrar);
+ }
+}
+
+var KEY="bloxtak_v2";
+function $(i){return document.getElementById(i);}
+function el(t,c,x){var n=document.createElement(t);if(c)n.className=c;if(x!==undefined)n.textContent=x;return n;}
+function money(v){return Number(v).toLocaleString("pt-BR",{style:"currency",currency:"BRL"});}
+function safe(u){return /^https?:\/\//i.test(u||"")?u:"";}
+function lnk(txt,href,ext){var a=el("a","",txt);a.href=href;if(ext){a.target="_blank";a.rel="noopener";}return a;}
+var DC={name:"BloxTak",tag:"Contas, produtos e itens de jogos. Escolha o jogo, compre e receba.",banner:"",bannerLink:"",online:false,hours:"Todos os dias",link:"",webhook:"",
+ info:"Depois de clicar em Comprar, fale com o vendedor para combinar o pagamento e a entrega.",trust:"Atendimento direto com o vendedor\nPagamento combinado antes da entrega",
+ dc:"",ig:"",tt:"",mail:"",faq:"Escreva aqui as perguntas e respostas da sua loja (aba Textos no painel).",buy:"Escreva aqui a sua política de compra, troca e reembolso.",priv:"Escreva aqui a sua política de privacidade.",revs:"",perks:""};
+var S=load();
+function load(){return{games:[{id:1,name:"Jogo de exemplo",img:""}],items:[
+ {id:1,game:1,type:"produto",name:"Produto de exemplo",price:29.9,oldPrice:39.9,stock:10,desc:"Troque pelo seu produto no painel.",img:"",hidden:false},
+ {id:2,game:1,type:"conta",nick:"NickDeExemplo",price:89,stock:1,desc:"Conta de exemplo. Edite ou apague no painel.",img:"",hidden:false,sold:false}],
+ cfg:Object.assign({},DC)};}
+function save(){
+ storeRef.set({games:S.games,items:S.items,cfg:S.cfg}).catch(function(e){alert("Não foi possível salvar na nuvem: "+e.message);});
+ return true;
+}
+var cloudReady=false;
+storeRef.onSnapshot(function(doc){
+ if(doc.exists){
+  var d=doc.data();
+  S.games=d.games||S.games;S.items=d.items||S.items;S.cfg=Object.assign({},DC,d.cfg||{});
+ }else if(cloudReady){
+  storeRef.set({games:S.games,items:S.items,cfg:S.cfg});
+ }
+ cloudReady=true;
+ chrome();route();
+},function(e){alert("Erro ao conectar com o banco de dados: "+e.message);});
+function nid(a){return a.reduce(function(m,x){return Math.max(m,x.id);},0)+1;}
+function title(p){return p.type==="conta"?"Conta: "+p.nick:p.name;}
+function avail(p){return p.type==="conta"?!p.sold:p.stock>0;}
+function gname(id){var g=S.games.filter(function(x){return x.id===id;})[0];return g?g.name:"(jogo removido)";}
+function pic(img,alt){if(img){var w=el("div","imgbox"),b=el("img","bg"),f=el("img","fg");b.src=img;f.src=img;b.alt="";b.setAttribute("aria-hidden","true");f.alt=alt;f.loading="lazy";w.appendChild(b);w.appendChild(f);return w;}return el("div","ph","Sem imagem");}
+function pick(inp,cb){var f=inp.files[0];if(!f)return;var r=new FileReader();r.onload=function(){var im=new Image();im.onload=function(){
+ var s=Math.min(1,800/Math.max(im.width,im.height)),c=document.createElement("canvas");c.width=Math.round(im.width*s);c.height=Math.round(im.height*s);
+ c.getContext("2d").drawImage(im,0,0,c.width,c.height);cb(c.toDataURL("image/webp",.85));};im.src=r.result;};r.readAsDataURL(f);}
+
+var RM=window.matchMedia&&matchMedia("(prefers-reduced-motion: reduce)").matches,introDone=false;
+function place(nodes){nodes=Array.prototype.slice.call(nodes);if(RM)return;nodes.forEach(function(n){n.classList.remove("blk");});void document.body.offsetWidth;nodes.forEach(function(n,i){n.style.setProperty("--i",Math.min(i,30));n.classList.add("blk");});}
+/* ===== Loja ===== */
+var gid=null, ft="todos", q="";
+function chrome(){
+ var c=S.cfg;document.title=c.name;$("logo").textContent=c.name;
+ var n=$("nav");n.textContent="";
+ n.appendChild(lnk("Início","#"));n.appendChild(lnk("FAQ","#faq"));n.appendChild(lnk("Política de compra","#compra"));
+ [["Discord",c.dc],["Instagram",c.ig],["TikTok",c.tt]].forEach(function(s){if(safe(s[1]))n.appendChild(lnk(s[0],s[1],1));});
+ n.appendChild(el("span","pill"+(c.online?" on":""),c.online?"Atendimento online":"Atendimento offline"));
+ var b=$("banner");b.textContent="";b.classList.toggle("hide",!c.banner);
+ if(c.banner){b.appendChild(el("span","",c.banner));if(safe(c.bannerLink)){var a=lnk("Saiba mais",c.bannerLink,1);a.className="btn";b.appendChild(a);}}
+ var f=$("foot");f.textContent="";var cols=el("div","fcols"),d1=el("div"),d2=el("div"),d3=el("div");
+ d1.appendChild(el("b","",c.name));d1.appendChild(el("span","",c.tag));
+ d2.appendChild(el("b","","Navegação"));d2.appendChild(lnk("Início","#"));d2.appendChild(lnk("Perguntas frequentes","#faq"));d2.appendChild(lnk("Política de compra","#compra"));d2.appendChild(lnk("Política de privacidade","#privacidade"));
+ d3.appendChild(el("b","","Contato"));if(c.mail){var m=lnk(c.mail,"mailto:"+c.mail);d3.appendChild(m);}d3.appendChild(el("span","","Atendimento: "+c.hours));
+ cols.appendChild(d1);cols.appendChild(d2);cols.appendChild(d3);f.appendChild(cols);
+ f.appendChild(el("div","","© "+c.name+". Todos os direitos reservados. "));var sn=lnk("sino","#admin");sn.style.cssText="color:inherit;text-decoration:none;cursor:default";f.lastChild.appendChild(sn);
+}
+function home(){
+ var c=S.cfg;var hn=$("heroName");hn.textContent="";hn.setAttribute("aria-label",c.name);Array.from(c.name).forEach(function(ch){var s=el("span","l",ch);s.setAttribute("aria-hidden","true");hn.appendChild(s);});$("heroTag").textContent=c.tag;
+ var g=$("games");g.textContent="";
+ if(!S.games.length)g.appendChild(el("p","empty","Nenhum jogo cadastrado ainda."));
+ S.games.forEach(function(x){var a=el("a","gcard");a.href="#jogo-"+x.id;a.onclick=function(ev){if(RM||ev.metaKey||ev.ctrlKey||ev.shiftKey||ev.button)return;ev.preventDefault();a.classList.remove("blk");a.classList.add("pick");setTimeout(function(){location.hash="jogo-"+x.id;},260);};a.appendChild(pic(x.img,x.name));var b=el("div","cb");b.appendChild(el("h3","",x.name));b.appendChild(el("span","cat","Ver ofertas"));a.appendChild(b);g.appendChild(a);});
+ var t=c.trust.split("\n").filter(function(s){return s.trim();}),tb=$("trust");tb.textContent="";
+ t.forEach(function(s){tb.appendChild(el("div","",s.trim()));});$("trustBox").classList.toggle("hide",!t.length);
+ var rv=c.revs.split("\n").filter(function(s){return s.indexOf("|")>0;}),rb=$("revs");rb.textContent="";
+ rv.forEach(function(s){var p=s.split("|"),d=el("div","rev");d.appendChild(el("b","",p[0].trim()));d.appendChild(el("span","",p.slice(1).join("|").trim()));rb.appendChild(d);});
+ $("revBox").classList.toggle("hide",!rv.length);
+}
+function chipsRow(){
+ var b=$("gChips");b.textContent="";
+ [["todos","Todos"],["produto","Produtos"],["conta","Contas"]].forEach(function(c){var x=el("button","chip",c[1]);x.type="button";x.setAttribute("aria-pressed",String(ft===c[0]));x.onclick=function(){ft=c[0];chipsRow();offers();place($("offers").children);};b.appendChild(x);});
+}
+function offers(){
+ $("gTitle").textContent=gid===null?"Catálogo":gname(gid);var g=$("offers");g.textContent="";var t=q.toLowerCase();
+ var list=S.items.filter(function(p){return (gid===null||p.game===gid)&&!p.hidden&&(ft==="todos"||p.type===ft)&&(!t||(title(p)+" "+(p.desc||"")).toLowerCase().indexOf(t)>-1);});
+ if(!list.length){g.appendChild(el("p","empty","Nenhuma oferta aqui por enquanto."));return;}
+ list.forEach(function(p){
+  var c=el("article","card");c.appendChild(pic(p.img,title(p)));var b=el("div","cb");
+  b.appendChild(el("span","cat",(p.type==="conta"?"Conta":"Produto")+(gid===null?" · "+gname(p.game):"")));b.appendChild(el("h3","",title(p)));var ds=p.desc||"";b.appendChild(el("p","",ds.length>230?ds.slice(0,230).trimEnd()+"...":ds));
+  var r=el("div","row"),l=el("div"),pr=el("div","price");if(p.oldPrice>p.price)pr.appendChild(el("span","old",money(p.oldPrice)));
+  pr.appendChild(document.createTextNode(money(p.price)));l.appendChild(pr);
+  l.appendChild(el("div","stock",p.type==="conta"?(p.sold?"Vendida":"Disponível"):(p.stock>0?p.stock+" em estoque":"Esgotado")));
+  var bt=el("button","btn",avail(p)?"Adicionar":(p.type==="conta"?"Vendida":"Esgotado"));bt.type="button";
+  if(!avail(p))bt.disabled=true;else bt.onclick=function(){addCart(p);};
+  r.appendChild(l);r.appendChild(bt);b.appendChild(r);c.appendChild(b);g.appendChild(c);});
+}
+function cats(){
+ var b=$("cats"),sig=S.games.map(function(g){return g.id+"|"+g.name+"|"+(g.img?1:0);}).join(";");
+ if(b.dataset.sig!==sig){
+  b.textContent="";b.dataset.sig=sig;
+  var back=lnk("","#");back.className="cat-back";back.setAttribute("aria-label","Voltar ao início");
+  back.innerHTML='<svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5M11 6l-6 6 6 6"/></svg>';
+  b.appendChild(back);
+  S.games.forEach(function(g){
+   var a=lnk("","#jogo-"+g.id);a.className="cat-i";a.dataset.id=g.id;a.setAttribute("aria-label",g.name);
+   if(g.img){var i=el("img");i.src=g.img;i.alt="";a.appendChild(i);}else a.appendChild(el("div","ph",(g.name||"?").charAt(0).toUpperCase()));
+   var l=el("div","lab");l.appendChild(el("b","",g.name));l.appendChild(el("span","",""));a.appendChild(l);
+   var k=el("span","chk");k.innerHTML='<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';a.appendChild(k);
+   b.appendChild(a);});
+ }
+ Array.prototype.forEach.call(b.querySelectorAll(".cat-i"),function(a){
+  var id=parseInt(a.dataset.id,10),on=id===gid,n=S.items.filter(function(p){return p.game===id&&!p.hidden;}).length;
+  a.classList.toggle("on",on);a.setAttribute("aria-current",on?"page":"false");
+  a.querySelector(".lab span").textContent=n+(n===1?" item":" itens");
+  if(on)setTimeout(function(){a.scrollIntoView({inline:"center",block:"nearest",behavior:RM?"auto":"smooth"});},60);
+ });
+}
+function buy(p){var c=S.cfg;$("buyTitle").textContent=title(p)+" · "+money(p.price);$("buyText").textContent=c.info;var a=$("buyLink");
+ if(safe(c.link)){a.href=c.link;a.classList.remove("hide");}else{a.classList.add("hide");$("buyText").textContent="O pagamento ainda não foi configurado nesta loja.";}
+ $("buyDlg").showModal();}
+function infoPage(k){var m={faq:["Perguntas frequentes",S.cfg.faq],compra:["Política de compra",S.cfg.buy],privacidade:["Política de privacidade",S.cfg.priv]}[k];$("iTitle").textContent=m[0];$("iText").textContent=m[1];}
+
+/* ===== Admin ===== */
+var logged=false,tab="produto",editId=null,editG=null,img="",gimg="";
+var PANELS={produto:"pForm",conta:"pForm",jogos:"pGames",gerenciar:"pList",loja:"pCfg",textos:"pTxt"};
+function tabTo(t){
+ tab=t;Array.prototype.forEach.call($("tabs").children,function(b){b.setAttribute("aria-pressed",String(b.dataset.tab===t));});
+ ["pForm","pGames","pList","pCfg","pTxt"].forEach(function(p){$(p).classList.toggle("hide",p!==PANELS[t]);});
+ if(PANELS[t]==="pForm"){$("formTitle").textContent=(editId?"Editar ":"Adicionar ")+(t==="conta"?"conta":"produto");
+  Array.prototype.forEach.call(document.querySelectorAll("[data-for]"),function(n){n.classList.toggle("hide",n.dataset["for"]!==t);});
+  var s=$("fGame"),v=s.value;s.textContent="";S.games.forEach(function(g){var o=el("option","",g.name);o.value=g.id;s.appendChild(o);});if(v)s.value=v;}
+ if(t==="jogos")gamesList();if(t==="gerenciar")manage();
+ if(t==="loja"){var c=S.cfg;$("cName").value=c.name;$("cTag").value=c.tag;$("cBan").value=c.banner;$("cBanLink").value=c.bannerLink;$("cOn").checked=c.online;$("cHours").value=c.hours;$("cLink").value=c.link;$("cWebhook").value=c.webhook||"";$("cInfo").value=c.info;$("cTrust").value=c.trust;$("cDc").value=c.dc;$("cIg").value=c.ig;$("cTt").value=c.tt;$("cMail").value=c.mail;}
+ if(t==="textos"){$("tFaq").value=S.cfg.faq;$("tBuy").value=S.cfg.buy;$("tPriv").value=S.cfg.priv;$("tRev").value=S.cfg.revs;}
+}
+function clearItem(){editId=null;img="";$("itemForm").reset();$("fStock").value=1;$("prev").classList.add("hide");$("fMsg").textContent="";$("fSave").textContent="Salvar";}
+function manage(){var l=$("adminList");l.textContent="";
+ if(!S.items.length){l.appendChild(el("p","empty","Nada cadastrado ainda."));return;}
+ S.items.forEach(function(p){var it=el("div","item"),t=el("div","t");if(p.img){var i=el("img");i.src=p.img;i.alt="";t.appendChild(i);}
+  t.appendChild(el("span","",title(p)+" · "+gname(p.game)+" · "+money(p.price)+" · "+(p.type==="conta"?(p.sold?"vendida":"disponível"):p.stock+" un.")+(p.hidden?" · oculto":"")));
+  var a=el("div","acts"),e=el("button","btn ghost","Editar"),h=el("button","btn ghost",p.hidden?"Mostrar":"Ocultar"),d=el("button","btn danger","Apagar");e.type=h.type=d.type="button";
+  e.onclick=function(){editId=p.id;img=p.img||"";tab=p.type;tabTo(p.type);$("fGame").value=p.game;$("fName").value=p.name||"";$("fNick").value=p.nick||"";$("fDesc").value=p.desc||"";$("fPrice").value=p.price;$("fOld").value=p.oldPrice||"";$("fStock").value=p.stock||0;$("fHidden").checked=!!p.hidden;$("fSold").checked=!!p.sold;
+   if(img){$("prev").src=img;$("prev").classList.remove("hide");}else $("prev").classList.add("hide");$("fSave").textContent="Salvar alterações";$("formTitle").textContent="Editar "+(p.type==="conta"?"conta":"produto");window.scrollTo(0,0);};
+  h.onclick=function(){p.hidden=!p.hidden;save();manage();};
+  d.onclick=function(){if(confirm("Apagar \""+title(p)+"\"?")){S.items=S.items.filter(function(x){return x.id!==p.id;});save();manage();}};
+  a.appendChild(e);a.appendChild(h);a.appendChild(d);it.appendChild(t);it.appendChild(a);l.appendChild(it);});}
+function gamesList(){var l=$("gList");l.textContent="";
+ S.games.forEach(function(g){var it=el("div","item"),t=el("div","t");if(g.img){var i=el("img");i.src=g.img;i.alt="";t.appendChild(i);}t.appendChild(el("span","",g.name));
+  var a=el("div","acts"),e=el("button","btn ghost","Editar"),d=el("button","btn danger","Apagar");e.type=d.type="button";
+  e.onclick=function(){editG=g.id;gimg=g.img||"";$("gName").value=g.name;$("gFormTitle").textContent="Editar jogo";if(gimg){$("gPrev").src=gimg;$("gPrev").classList.remove("hide");}};
+  d.onclick=function(){if(confirm("Apagar o jogo \""+g.name+"\" e todas as ofertas dele?")){S.games=S.games.filter(function(x){return x.id!==g.id;});S.items=S.items.filter(function(x){return x.game!==g.id;});save();gamesList();}};
+  a.appendChild(e);a.appendChild(d);it.appendChild(t);it.appendChild(a);l.appendChild(it);});}
+$("fImg").onchange=function(){pick(this,function(d){img=d;$("prev").src=d;$("prev").classList.remove("hide");});};
+$("gImg").onchange=function(){pick(this,function(d){gimg=d;$("gPrev").src=d;$("gPrev").classList.remove("hide");});};
+$("itemForm").addEventListener("submit",function(ev){ev.preventDefault();$("fMsg").textContent="";
+ var conta=tab==="conta",nm=$("fName").value.trim(),nk=$("fNick").value.trim();
+ if(!S.games.length){$("fMsg").textContent="Cadastre um jogo primeiro, na aba Jogos.";return;}
+ if(conta&&!nk){$("fMsg").textContent="Informe o nick da conta.";return;}if(!conta&&!nm){$("fMsg").textContent="Informe o nome do produto.";return;}
+ var d={game:parseInt($("fGame").value,10),type:tab,name:nm,nick:nk,desc:$("fDesc").value.trim(),price:parseFloat($("fPrice").value)||0,oldPrice:parseFloat($("fOld").value)||0,stock:conta?1:(parseInt($("fStock").value,10)||0),img:img,hidden:$("fHidden").checked,sold:conta&&$("fSold").checked};
+ var bk=S.items.slice();if(editId)S.items=S.items.map(function(x){return x.id===editId?Object.assign({id:x.id},d):x;});else{d.id=nid(S.items);S.items.push(d);}
+ if(!save()){S.items=bk;return;}clearItem();tabTo("gerenciar");});
+$("fCancel").onclick=function(){clearItem();tabTo(tab);};
+$("gameForm").addEventListener("submit",function(ev){ev.preventDefault();var n=$("gName").value.trim();if(!n)return;
+ var bk=S.games.slice();if(editG)S.games=S.games.map(function(x){return x.id===editG?{id:x.id,name:n,img:gimg}:x;});else S.games.push({id:nid(S.games),name:n,img:gimg});
+ if(!save()){S.games=bk;return;}editG=null;gimg="";$("gameForm").reset();$("gPrev").classList.add("hide");$("gFormTitle").textContent="Adicionar jogo";gamesList();});
+$("gCancel").onclick=function(){editG=null;gimg="";$("gameForm").reset();$("gPrev").classList.add("hide");$("gFormTitle").textContent="Adicionar jogo";};
+$("cfgForm").addEventListener("submit",function(ev){ev.preventDefault();var c=S.cfg;
+ c.name=$("cName").value.trim()||DC.name;c.tag=$("cTag").value.trim();c.banner=$("cBan").value.trim();c.bannerLink=$("cBanLink").value.trim();c.online=$("cOn").checked;c.hours=$("cHours").value.trim();
+ c.link=$("cLink").value.trim();c.webhook=$("cWebhook").value.trim();c.info=$("cInfo").value.trim();c.trust=$("cTrust").value;c.dc=$("cDc").value.trim();c.ig=$("cIg").value.trim();c.tt=$("cTt").value.trim();c.mail=$("cMail").value.trim();
+ $("cMsg").style.color="var(--acc)";$("cMsg").textContent=save()?"Configurações salvas.":"";chrome();});
+$("txtForm").addEventListener("submit",function(ev){ev.preventDefault();var c=S.cfg;c.faq=$("tFaq").value;c.buy=$("tBuy").value;c.priv=$("tPriv").value;c.revs=$("tRev").value;
+ $("tMsg").style.color="var(--acc)";$("tMsg").textContent=save()?"Textos salvos.":"";});
+$("tabs").addEventListener("click",function(ev){var t=ev.target.dataset&&ev.target.dataset.tab;if(!t)return;
+ if(t==="produto"||t==="conta"){if(t!==tab||editId)clearItem();}tabTo(t);});
+$("reset").onclick=function(){if(confirm("Apagar TUDO (jogos, ofertas e configurações) e recomeçar do zero?")){try{localStorage.removeItem(KEY);}catch(e){}S=load();S.games=[];S.items=[];save();clearItem();chrome();tabTo("jogos");}};
+$("logout").onclick=function(){logged=false;auth.signOut();location.hash="";route();};
+$("googleAdminBtn").onclick=function(){
+ $("loginMsg").textContent="";
+ auth.signInWithPopup(googleProvider).then(function(res){
+  checkAdmin(res.user,function(ok){ if(!ok)$("loginMsg").textContent="Essa conta Google não tem acesso de admin."; });
+ }).catch(function(e){$("loginMsg").textContent="Erro ("+(e.code||"?")+"): "+e.message;});
+};
+$("buyClose").onclick=function(){$("buyDlg").close();};
+$("search").addEventListener("input",function(){q=this.value.trim();offers();});
+
+function route(){
+ var h=location.hash.slice(1),v="home";
+ if(h==="admin")v="admin";else if(h==="catalogo"||(h.indexOf("jogo-")===0&&S.games.some(function(g){return g.id===parseInt(h.slice(5),10);}))){v="game";gid=h==="catalogo"?null:parseInt(h.slice(5),10);ft="todos";q="";$("search").value="";var from=!$("game").classList.contains("hide");chipsRow();offers();cats();place(document.querySelectorAll(from?"#gTitle,#gChips .chip,#search,#offers>*":"#cats>*,#gTitle,#gChips .chip,#search,#offers>*"));}
+ else if(h==="faq"||h==="compra"||h==="privacidade"){v="info";infoPage(h);}else if(h==="conta"){v="acct";acct();}else if(h==="carrinho"){v="cart";cartView();}
+ ["home","game","info","acct","cart","admin"].forEach(function(s){$(s).classList.toggle("hide",s!==v);});navSet(v==="home"?0:v==="game"?1:v==="acct"?2:v==="cart"?3:-1);$("bnav").classList.toggle("hide",v==="admin");if(v==="acct"||v==="cart"||v==="info")place(document.querySelectorAll("#"+v+">h2,#"+v+" .rev,#"+v+" .crow,#"+v+" .panel,#"+v+" .info,#"+v+">p,#"+v+">a"));
+ if(v==="home"){chrome();home();if(!introDone){introDone=true;place(document.querySelectorAll("#logo,#nav>*,#banner:not(.hide),#heroName .l,#heroTag,#home h2.sec,#games>*,#trust>*,#revs>*,#foot"));}else place($("games").children);}
+ if(v==="admin"){$("loginBox").classList.toggle("hide",logged);$("adminBox").classList.toggle("hide",!logged);}
+ lY=0;window.scrollTo(0,0);
+}
+window.addEventListener("hashchange",route);
+var CART=[];try{CART=JSON.parse(localStorage.getItem("bloxtak_cart"))||[];}catch(e){}
+function byId(id){return S.items.filter(function(x){return x.id===id;})[0];}
+function badge(){var n=CART.reduce(function(s,c){return s+c.q;},0),b=$("cbadge");b.textContent=n;b.classList.toggle("on",n>0);}
+function cartSave(){try{localStorage.setItem("bloxtak_cart",JSON.stringify(CART));}catch(e){}badge();}
+function toast(t){var e=$("toast");e.textContent=t;e.classList.add("show");clearTimeout(toast.t);toast.t=setTimeout(function(){e.classList.remove("show");},2200);}
+function addCart(p){var c=CART.filter(function(x){return x.id===p.id;})[0],max=p.type==="conta"?1:p.stock;
+ if(c){if(c.q>=max){toast("Quantidade máxima em estoque.");return;}c.q++;}else CART.push({id:p.id,q:1});
+ cartSave();var b=$("cbadge");b.classList.remove("bump");void b.offsetWidth;b.classList.add("bump");toast("Adicionado ao carrinho");}
+function usr(){try{return JSON.parse(localStorage.getItem("bloxtak_user"))||{};}catch(e){return {};}}
+function cartView(){
+ CART=CART.filter(function(c){var p=byId(c.id);return p&&avail(p);});cartSave();
+ var l=$("cartList"),tot=0,lines=[],u=usr(),lk=safe(S.cfg.link);l.textContent="";
+ if(!CART.length)l.appendChild(el("p","empty","Seu carrinho está vazio. Veja o catálogo e adicione itens."));
+ CART.forEach(function(c){var p=byId(c.id),max=p.type==="conta"?1:p.stock;tot+=p.price*c.q;lines.push("- "+c.q+"x "+title(p)+" ("+money(p.price*c.q)+")");
+  var r=el("div","item crow"),t=el("span","",title(p)+" · "+gname(p.game)+" · "+money(p.price)),a=el("div","acts");
+  var m=el("button","btn ghost","−"),n=el("span",""," "+c.q+" "),pl=el("button","btn ghost","+"),d=el("button","btn danger","Remover");m.type=pl.type=d.type="button";
+  m.onclick=function(){c.q--;if(c.q<1)CART=CART.filter(function(x){return x!==c;});cartSave();cartView();};
+  pl.onclick=function(){if(c.q<max){c.q++;cartSave();cartView();}else toast("Quantidade máxima em estoque.");};
+  d.onclick=function(){CART=CART.filter(function(x){return x!==c;});cartSave();cartView();};
+  a.appendChild(m);a.appendChild(n);a.appendChild(pl);a.appendChild(d);r.appendChild(t);r.appendChild(a);l.appendChild(r);});
+ $("cartTotal").textContent=CART.length?"Total: "+money(tot):"";
+ var go=$("cartGo"),wh=safe2(S.cfg.webhook),msg="Novo pedido na "+S.cfg.name+":\n"+lines.join("\n")+"\nTotal: "+money(tot)+(u.n?"\nNome: "+u.n:"")+(u.c?"\nContato: "+u.c:"");
+ if(wh){
+  go.classList.toggle("hide",!CART.length);
+  go.removeAttribute("href");go.removeAttribute("target");
+  go.textContent="Enviar pedido";
+  go.onclick=function(ev){
+   ev.preventDefault();
+   if(!u.c){toast("Preencha seu contato em Conta antes de enviar o pedido.");return;}
+   go.disabled=true;go.textContent="Enviando...";
+   fetch(wh,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({content:msg})})
+    .then(function(r){
+     if(r.ok){CART=[];cartSave();cartView();toast("Pedido enviado! Aguarde contato no Discord.");}
+     else{go.disabled=false;go.textContent="Enviar pedido";toast("Falha ao enviar. Tente de novo.");}
+    })
+    .catch(function(){go.disabled=false;go.textContent="Enviar pedido";toast("Falha ao enviar. Verifique sua internet.");});
+  };
+ }else{
+  go.textContent="Finalizar pedido";go.onclick=null;
+  go.classList.toggle("hide",!CART.length||!lk);
+  if(lk)go.href=lk+(lk.indexOf("wa.me")>-1?"?text="+encodeURIComponent(msg):"");
+ }
+ $("cartNote").textContent=!CART.length?"":((wh||lk)?S.cfg.info:"O pagamento ainda não foi configurado nesta loja.");
+}
+function safe2(u){return /^https:\/\/(discord\.com|discordapp\.com)\/api\/webhooks\//i.test(u||"")?u:"";}
+function perks(){var c=S.cfg,g=$("perksList");g.textContent="";var rows=c.perks.split("\n").filter(function(s){return s.trim();});
+ if(!rows.length)rows=c.trust.split("\n").filter(function(s){return s.trim();});
+ if(!rows.length){g.appendChild(el("p","empty","Ainda não há vantagens cadastradas. Adicione no painel (aba Textos)."));return;}
+ rows.forEach(function(s){var p=s.split("|"),d=el("div","rev");d.appendChild(el("b","",p[0].trim()));if(p.length>1)d.appendChild(el("span","",p.slice(1).join("|").trim()));g.appendChild(d);});}
+function acct(){var u=usr(),c=S.cfg,s=$("support");$("uName").value=u.n||"";$("uContact").value=u.c||"";$("uMsg").textContent="";s.textContent="";updateAuthUI();
+ function row(a){var d=el("div","item");d.appendChild(a);s.appendChild(d);}
+ row(el("span","",(c.online?"Atendimento online agora":"Atendimento offline no momento")+" · "+c.hours));
+ [["Discord",c.dc],["Instagram",c.ig],["TikTok",c.tt]].forEach(function(x){if(safe(x[1]))row(lnk(x[0],x[1],1));});
+ if(c.mail)row(lnk(c.mail,"mailto:"+c.mail));
+ row(lnk("Perguntas frequentes","#faq"));row(lnk("Política de compra","#compra"));row(lnk("Política de privacidade","#privacidade"));}
+$("userForm").addEventListener("submit",function(ev){ev.preventDefault();var ok=true;try{localStorage.setItem("bloxtak_user",JSON.stringify({n:$("uName").value.trim(),c:$("uContact").value.trim()}));}catch(e){ok=false;}
+ $("uMsg").style.color="var(--acc)";$("uMsg").textContent=ok?"Dados salvos.":"Não foi possível salvar.";});
+function navSet(i){var nb=$("bnav");Array.prototype.forEach.call(nb.querySelectorAll("a"),function(a,k){a.classList.toggle("on",k===i);a.setAttribute("aria-current",k===i?"page":"false");});
+ var g=nb.querySelector(".bglow");g.style.transform="translateX("+Math.max(i,0)*100+"%)";g.style.opacity=i<0?0:1;}
+var vT=0,vC=0,lY=window.scrollY,lT=performance.now(),lS=0,raf=0;
+function tick(){var nb=$("bnav"),n=performance.now();if(n-lS>90)vT*=.82;vC+=(vT-vC)*.18;
+ if(Math.abs(vC)<.004&&Math.abs(vT)<.004){nb.style.setProperty("--v",0);nb.style.setProperty("--a",0);raf=0;return;}
+ nb.style.setProperty("--v",vC.toFixed(3));nb.style.setProperty("--a",Math.abs(vC).toFixed(3));raf=requestAnimationFrame(tick);}
+if(!RM)window.addEventListener("scroll",function(){var n=performance.now(),y=window.scrollY,v=(y-lY)/Math.max(n-lT,8);lY=y;lT=n;lS=n;vT=Math.max(-1,Math.min(1,v/2));if(!raf)raf=requestAnimationFrame(tick);},{passive:true});
+badge();chrome();route();tabTo("produto");
+</script>
+</body>
+</html>
